@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,19 +17,19 @@ const ROLE_LABELS: Record<string, string> = {
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">DP Pub Crawl</h1>
-        <form action="/auth/signout" method="post">
-          <Button type="submit" variant="outline">
-            Sign out
-          </Button>
-        </form>
-      </header>
+      <AppHeader />
 
       {/* Reads the session cookie, so it streams in at request time. */}
       <Suspense fallback={<Card className="h-32 animate-pulse" />}>
         <YourRoles />
       </Suspense>
+
+      <Link href="/venues" className="block rounded-xl border p-4 hover:bg-muted">
+        <div className="font-semibold">Venues →</div>
+        <p className="text-sm text-muted-foreground">
+          Every pub, diner and community venue, with 2026 takings, best run times, socials and 2027 prospects.
+        </p>
+      </Link>
     </main>
   );
 }
