@@ -15,19 +15,27 @@ business rules and build phases. Update it when a decision changes.
 - Hosting later: Vercel + Supabase cloud
 
 ## Rules of the road
-- Performance length, travel buffer, team size limits, default fees and hour
-  rounding come from `event_settings`. Never hard-code them in app logic.
+- Wage rules, leader multiplier, rounding, mileage rate, geofence radius, set
+  list and travel buffer come from `event_settings`. Never hard-code them.
 - Every crawl-owned table carries `organization_id` (and `event_id` where
   relevant) and has RLS enabled. Pubs (`venues`) persist across years.
-- Internal app only: no public views. Dancers/families see only their own data.
+- Internal app only, except a public venue availability form. Dancers/families
+  see only their own data.
 - Schema changes go through Supabase migrations in `supabase/migrations/`.
-- Business logic (conflict checks, travel time, hours, expected income,
-  summaries) lives in pure, unit-tested functions in `src/lib/`, not in
+- Business logic (geofence, punch rounding, weighted hours, wage/payouts,
+  envelope reconciliation, schedule checks, summaries) lives in pure, unit-tested functions in `src/lib/`, not in
   components.
-- Day-of terminology (proposed): "at [pub]" = performing now, "en route" =
-  between stops, "up next" = the team's next stop.
+- Vocabulary: day → runs (Breakfast/Lunch/Dinner) → teams → shows at venues.
+  Day-of status: "at [venue]" = performing, "en route" = between stops,
+  "up next" = the team's next show.
 - Keep commits small, one feature per branch/PR.
 
+- Money and hours math must reproduce the 2026 numbers in `docs/spec.md` §6
+  (wage $18.53). Seed tests with them.
+- Total raised and per-venue earnings are organizer-only; never expose them
+  to families or venues.
+- Location is read only at check-in/out time, never tracked continuously.
+
 ## Current phase
-Phase 0 — Foundation (not started). Phase 1 = pubs & communications, since
-outreach comes first. See `docs/spec.md` §7.
+Phase 0 — Foundation (not started). Phase 1 = QR check-in/out with studio
+geofence + timesheets. See `docs/spec.md` §7.
