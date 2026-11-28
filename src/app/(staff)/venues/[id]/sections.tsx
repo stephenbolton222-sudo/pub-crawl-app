@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { WindowGrid } from "@/components/window-grid";
 import type { StaffMember } from "@/lib/app-data";
 import type { Booking, Comm } from "@/lib/outreach-data";
-import { BOOKING_STATUSES, STATUS_LABELS, describeWindows, followUpState, statusTone } from "@/lib/outreach";
+import { BOOKING_STATUSES, STATUS_LABELS, describeWindows, followUpState, STATUS_TONES } from "@/lib/outreach";
 import {
   addContact,
   addVenueComm,
@@ -95,7 +95,7 @@ export function OutreachCard({
               value={booking.status}
               options={statusOptions}
               label="Status"
-              tone={statusTone}
+              tones={STATUS_TONES}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">

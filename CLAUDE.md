@@ -50,8 +50,15 @@ business rules and build phases. Update it when a decision changes.
   `node scripts/seed-venues.mjs` builds `docs/data/generated/seed-venues.sql`.
 - `supabase db push` / `db query` need `--remote` (the CLI defaults to local).
 
+- Organizer pages live in `src/app/(staff)/` (shared header in its layout);
+  public pages (`/login`, `/venue-interest`) and the family page (`/family`)
+  sit outside it.
+- Keep the UI simple: people here are used to spreadsheets. Prefer tables,
+  dropdowns that save in place, and tucking rarely-used fields into
+  `<details>`. Every delete goes through `ConfirmButton`.
+
 ## Current phase
-Phase 0 done. Phase 1 (venues, outreach board, comms, public interest form,
-partners, thank-yous) drafted on `phase-1-outreach`; needs real-world use and
-review. Then: 2 sign-ups & manual schedule (planner-ready), 3 check-in &
+Phases 0–1 merged to `main`. Phase 2 (family sign-ups, drivers/volunteers,
+team builder, schedule sheets, settings) drafted on `phase-2-signups`.
+See `docs/STATUS.md` for what's done and what to check. Then: 3 check-in &
 timesheets, 4 day-of, 5 money, 6 summaries. See `docs/spec.md` §7.
