@@ -37,5 +37,6 @@ business rules and build phases. Update it when a decision changes.
 - Location is read only at check-in/out time, never tracked continuously.
 
 ## Current phase
-Phase 0 — Foundation (not started). Phase 1 = QR check-in/out with studio
-geofence + timesheets. See `docs/spec.md` §7.
+Phase 0 — Foundation (not started). Then: 1 venues & outreach, 2 sign-ups &
+manual schedule (planner-ready), 3 check-in & timesheets, 4 day-of, 5 money,
+6 follow-ups & summaries. See `docs/spec.md` §7.

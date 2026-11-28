@@ -1,6 +1,6 @@
 # DP Pub Crawl App — Product & Technical Spec
 
-Status: Draft v0.2 (Nov 2026) — rewritten from the 2026 crawl's actual
+Status: Draft v0.3 (Nov 2026) — rewritten from the 2026 crawl's actual
 documents (schedule doc, accounting sheet, timesheet form/data, leader and
 parent meeting notes, "Future ideas" doc, and organizer emails).
 Owner: Stephen
@@ -48,8 +48,9 @@ York parade, TV spots on WGAL and FOX43 from the studio).
 | Stack | Next.js (App Router, TypeScript) + Supabase (Postgres, Auth, RLS, Realtime) — same as the Feis app |
 | Hosting | Vercel + Supabase cloud; free while building, paid during crawl season (§8) |
 | UI | Tailwind + shadcn/ui, mobile-first (leaders and drivers on phones in cars) |
-| Audience | Internal: organizers, leaders, drivers, dancers/families. Only exception: a small public **venue availability form** (§7 Phase 1) |
-| Check-in | One generic QR code posted at the studio. Check-in and check-out both required, and only allowed when the phone's location is at/near the studio (geofence) |
+| Audience | Internal: organizers, leaders, drivers, dancers/families. Only exception: one public **venue interest page** where venues give general interest and preferred days/times. Venues never pick slots; organizers schedule |
+| Check-in | One generic QR code at the studio → choose In or Out → pick your name from a dropdown → location check (within ¼ mile of the studio) → optional note. Outside ¼ mile is allowed only with a note, and the punch is flagged for review. Check-out is always required. Dancers leave from and return to the studio |
+| Team & route planning | Manual in v1. Data model stays compatible with an automated planner later (possibly Chris Tonkinson's ShamRoute prototype) |
 | Config | Wage rules, leader multiplier, rounding, mileage rate, geofence, set list and announcement live in `event_settings`, never hard-coded |
 | Money | Record and reconcile only; no payment processing. Payouts are still paper checks |
 | Confidentiality | Total raised and per-venue earnings are organizer-only. Families see only their own dancer's hours and pay. Never shown to venues |
@@ -60,8 +61,8 @@ York parade, TV spots on WGAL and FOX43 from the studio).
 | Role | Who (2026) | Does |
 |---|---|---|
 | Director | Esther (owner/head teacher) | Final say on teams, venues, money; sends family communications |
-| Organizer | Heather, Debra, Sarah, Stephen | Venue outreach, drivers, sign-ups, scheduling, accounting, thank-yous |
-| Treasurer | Booster club treasurer | Reimbursements, checks (read access to money) |
+| Organizer | Heather, Stephen, others (Debra, Sarah in 2026) | Each organizer gets the areas they work on: `venues`, `signups`, `schedule`, `timesheets`, `money`, `followups` (thank-yous/photos). Director has all |
+| Treasurer (optional) | Booster club treasurer | Reimbursements, checks, receives the rounding remainder |
 | Leader | Open-champ (adults: champ) dancers, 15+ | Runs a team: set-up, announcement, music, passes the hat, envelopes, adds "ask around" shows |
 | Driver | Parent volunteers | Drives a team; has a seat count; logs mileage or donates it |
 | Dancer / family | ~40 dancers (age 8 to adult) | Signs up, checks in/out, sees own route and final statement |
@@ -107,8 +108,8 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
 - `events` — organization_id, name, start_date, end_date, timezone, status
   (`planning` | `signups` | `scheduling` | `live` | `reconciling` | `closed`),
   hours_review_deadline.
-- `event_settings` — event_id, geofence_radius_m, rounding_minutes (15),
-  rounding_mode (`nearest`), leader_multiplier (1.5), leader_min_dances (2),
+- `event_settings` — event_id, geofence_radius_m (400 ≈ ¼ mi), rounding_minutes (15),
+  rounding_mode (`nearest`), leader_multiplier (1.5), arrival_buffer_minutes,
   mileage_rate (set after the fact), wage_rounding (`floor_cent`), set_list
   (jsonb), announcement_template, default_show_minutes, travel_buffer_minutes.
 
@@ -119,9 +120,15 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
   instagram, notes, active.
 - `venue_contacts` — venue_id, name, role, phone, email.
 - `venue_bookings` — event_id, venue_id, status (`prospect` | `contacted` |
-  `confirmed` | `declined` | `ask_around`), availability (jsonb: days/time
-  windows, from the venue form or a call), visits_wanted, private_show
-  (bool), agreed_payment (nullable, for flat-fee shows), owner_profile_id.
+  `interested` | `confirmed` | `declined` | `ask_around`), preferred_windows
+  (jsonb: days/time windows, from the interest page or a call), max_visits
+  (e.g. fewer Centerville Diner visits), private_show (bool),
+  agreed_payment (nullable, for flat-fee shows), owner_profile_id.
+- `venue_interest_submissions` — public page entries: venue name, contact
+  name/phone/email, address, preferred days/times (checkboxes), notes,
+  submitted_at, matched venue_id/booking_id. Organizers review and link.
+- `outreach_partners` — tourism and media contacts (Visit Lancaster, Visit
+  West Reading, WGAL, FOX43, LNP), with a comms log like venues.
 - `venue_comms` — booking_id, channel, direction, summary, at, by,
   next_follow_up_at.
 - `venue_followups` (after the crawl) — booking_id, photo_received,
@@ -136,7 +143,7 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
   (organizer-only, e.g. who must/mustn't be on a team).
 - `event_roles` — event_id, profile_id/participant_id, role.
 - `availability` — event_id, participant_id, run_id, status (`available` |
-  `unavailable`), arrival/leave notes.
+  `unavailable`), arrival/leave notes. Shown arrival time comes from rule 20.
 - `agreements` — event_id, participant_id, version, accepted_by, accepted_at
   (the "this is a job" participation and behavior agreement).
 - `drivers` — event_id, profile_id, seats (excluding driver), runs available.
@@ -146,8 +153,16 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
 **Schedule**
 - `days` — event_id, date, kind (`crawl` | `shows`).
 - `runs` — day_id, name, starts_at, ends_at.
-- `teams` — run_id, number, departure_time, color (matches a speaker kit),
-  notes.
+- `teams` — run_id, number, departure_time, kit_id, walking (bool, e.g.
+  the downtown Lancaster team), carries_flooring, notes.
+- `kits` — organization_id, color, items (jsonb: speaker, music device,
+  mic, cables, dongles, charger, payment-QR sign, flyers/business cards,
+  money bag, first aid kit, wagon). Color-coded per Heather's speaker-kit
+  plan; assigned to a team per run.
+- `checklists` — per role (leader, driver, walking team): items shown in the
+  app before departure and after the run (e.g. costume check, sound check,
+  group text, sort bills by denomination facing the same way, envelopes back
+  to the studio).
 - `team_members` — team_id, participant_id/profile_id, role (`member` |
   `leader` | `driver`).
 - `shows` — team_id, venue_id, route_order, scheduled_start,
@@ -155,15 +170,19 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
   | `performing` | `done` | `skipped` | `no_audience`), actual times,
   dances_performed.
 - `show_events` — show_id, event, at, by (live status trail).
+- `show_photos` — show_id, storage path, uploaded_by, is_sign_photo. One
+  group photo by the venue sign per show, feeding thank-yous and socials
+  (replaces photos in the Viber chat and the shared Drive folder).
 
 **Timesheets**
-- `punches` — event_id, participant_id, kind (`in` | `out`), at (raw), lat,
-  lng, accuracy_m, within_geofence, device_id, entered_by (`self` |
-  `organizer`), leader_claim (bool, at check-in), comment.
+- `punches` — event_id, participant_id (picked from dropdown), kind (`in` |
+  `out`), at (raw), lat, lng, accuracy_m, distance_m, within_geofence,
+  location_override (bool), note, device_id, entered_by (`self` |
+  `organizer`), leader_claim (bool, at check-in).
 - `shifts` — participant_id, in_punch_id, out_punch_id, rounded_in,
-  rounded_out, hours, is_leader_shift, leader_danced_min (confirmed by
-  organizer), work_type (`crawl` | `prep` | `social_media` | `setup`),
-  weighted_hours, flags (missing out, overlap, outside geofence), notes.
+  rounded_out, hours, is_leader_shift, leader_did_not_dance (bool,
+  default false), work_type (`crawl` | `prep` | `social_media` | `setup`),
+  weighted_hours, flags (missing out, overlap, location override), notes.
 - `hours_reviews` — event_id, participant_id, sent_at, response
   (`confirmed` | `disputed` | `no_response`), responded_at, note.
 
@@ -173,109 +192,151 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
 - `income` — event_id, date, kind (`envelope` | `venmo` | `cashapp` |
   `zeffy` | `venue_donation` | `check` | `flat_fee` | `discrepancy`),
   venue_id/show_id (nullable), amount, note.
-- `expenses` — event_id, description, amount, paid_by, reimbursable,
-  payment_source (`booster_card` | `personal`), receipt_url, reimbursed_at.
+- `expenses` — event_id, category (`supplies` | `meals` | `other`),
+  description, amount, paid_by, reimbursable, payment_source
+  (`booster_card` | `personal`), receipt_url, reimbursed_at. `meals` covers
+  to-go food for quick-turnaround teams if budgeted.
 - `mileage_logs` — event_id, driver profile_id, miles, parking, choice
   (`donate` | `reimburse` | `not_submitted`), amount, check_number.
 - `payouts` — event_id, participant_id, weighted_hours, wage, gross,
-  deductions (jsonb: dress/vest rental…), net, check_number, picked_up_at,
+  deductions (jsonb: dress/vest rental…), net, method (`check` |
+  `school_credit`, credit is a later option), check_number, picked_up_at,
   picked_up_by.
+- `remainders` — event_id, amount, paid_to (booster club), at. Left over
+  from rounding the wage down.
 
 ## 6. Core business rules
 
 **Check-in / timesheets**
-1. **Generic QR + geofence.** Everyone scans the same studio QR code. The app
-   identifies who's punching, gets the phone's location, and accepts the punch
-   only if it's within `geofence_radius_m` of the studio. Outside the
-   geofence → rejected with "You need to be at the studio to check in/out."
-2. **Both punches required.** A shift needs an in and an out. A missing out is
+1. **Generic QR + location check.** Everyone scans the same studio QR code,
+   chooses In or Out, and picks their name from a dropdown. The app reads the
+   phone's location once. Within `geofence_radius_m` (default 400 m ≈ ¼ mile)
+   of the studio → accepted. Outside, or location denied → the person can
+   still punch only by entering a note; the punch is saved with
+   `location_override` and flagged for organizer review.
+2. **Notes always allowed.** Every check-in and check-out has an optional note
+   field (e.g. "left at 8:55, forgot to check out").
+3. **Both punches required.** A shift needs an in and an out. A missing out is
    flagged for an organizer to fix; it never pays automatically.
-3. **Rounding:** each punch rounds to the nearest 15 minutes (2026 practice).
-4. **Leader shifts** pay `leader_multiplier` (1.5×) only if the leader danced
-   at least `leader_min_dances` (2) dances. Leading without dancing pays the
-   regular rate.
-5. **Non-dancing work** (prep meetings, studio set-up, social media editing)
+4. **Rounding:** each punch rounds to the nearest 15 minutes (2026 practice).
+5. **Leader shifts** pay `leader_multiplier` (1.5×). Leaders are told to dance
+   at least 2 dances and usually do, so the app assumes they did. When a
+   leader didn't dance, it's recorded (leader answers "Did you dance?" at
+   check-out, or an organizer marks it) and the shift pays the regular rate.
+6. **Non-dancing work** (prep meetings, studio set-up, social media editing)
    pays the regular rate and is entered by an organizer, not via QR.
-6. **Hours review:** each family gets their dancer's shift table to confirm
+7. **Hours review:** each family gets their dancer's shift table to confirm
    by `hours_review_deadline`. No response counts as confirmed. No changes
    after the deadline.
+8. **Known gap:** with a name dropdown, anyone can punch for anyone. Every
+   punch records the device, and organizers review flags; good enough for v1.
 
 **Money**
-7. **Envelope double count:** every envelope gets two counts; mismatches are
-   flagged. The second count is the final amount.
-8. **Wage formula (2026):**
-   `wage = floor_to_cent((total income − mileage − supply expenses) ÷ total
-   weighted hours)`.
-   2026: (35,311.50 − 385.70 − 88.56) ÷ 1,879.15 = 18.539 → **$18.53**.
-9. **Payout:** `gross = weighted_hours × wage`; `net = gross − deductions`
-   (dress/vest rental, e.g. $25 or $10). Checks: parent/guardian pickup for
-   minors.
-10. **Mileage** counts only while driving dancers or running crawl errands.
+9. **Count per venue.** Every show's envelope is counted at the studio,
+   twice; mismatches are flagged and the second count is final. Digital tips
+   (Venmo, Cash App, Zeffy) are entered as daily totals. Venue donations and
+   flat fees are tied to their venue.
+10. **Wage formula (2026):**
+    `wage = floor_to_cent((total income − mileage − supply expenses) ÷ total
+    weighted hours)`.
+    2026: (35,311.50 − 385.70 − 88.56) ÷ 1,879.15 = 18.539 → **$18.53**.
+11. **Remainder:** what's left after paying everyone at the floored wage goes
+    to the booster club (2026: 34,837.24 − 1,879.15 × 18.53 = $16.59, before
+    per-check cent rounding). Record it as a `remainders` row.
+12. **Payout:** `gross = weighted_hours × wage`; `net = gross − deductions`
+    (dress/vest rental, e.g. $25 or $10). Checks: parent/guardian pickup for
+    minors.
+13. **Mileage** counts only while driving dancers or running crawl errands.
     The rate is set after all logs are in (2026: $0.50/mi, not the IRS rate);
     drivers can donate instead.
 
 **Schedule**
-11. A participant is on at most one team per run and only in runs they're
+14. A participant is on at most one team per run and only in runs they're
     available for.
-12. A team's seats (sum of its drivers' seats) must cover its members and
-    leaders.
-13. Each team has at least one approved leader; leaders go out in pairs when
+15. A team's seats (sum of its drivers' seats) must cover its members and
+    leaders, unless it's a walking team.
+16. Each team has at least one approved leader; leaders go out in pairs when
     possible (2026 rule).
-14. Consecutive shows need travel time between venues; flag impossible
+17. Consecutive shows need travel time between venues; flag impossible
     routes.
-15. A show needing flooring must be on a team that carries flooring.
-16. Higher-earning venues (from history) should get stronger teams and
-    their best time slots.
+18. A show needing flooring must be on a team that carries flooring.
+19. Respect venue constraints: preferred windows (e.g. Yorgo's weekend
+    evenings only) and `max_visits`.
+20. **Sign-up times match departures:** the arrival time shown to dancers for
+    a run is the earliest team departure minus a buffer, so nobody arrives
+    after their team leaves (a 2026 problem).
+21. Show past earnings by venue and time slot while scheduling, so stronger
+    teams go to top venues at their best times.
 
 Pure, unit-tested functions in `src/lib/` own: geofence check, punch
 pairing and rounding, weighted hours, wage and payout calc, envelope
-reconciliation, schedule validation (11–15) and summary rollups. Seed tests
+reconciliation, schedule validation (14–19) and summary rollups. Seed tests
 with the 2026 numbers above.
 
 ## 7. Build phases
 
-**Timeline:** the crawl runs around Wed 3/17/2027. Venue outreach in
-Jan–Feb; dancer sign-ups and the parent/leader meetings in early March.
-Timesheets + money are the most painful today, so they ship first.
+**Timeline:** 2027 dates aren't confirmed yet (the crawl runs around
+Wed 3/17/2027). Venue outreach happens first (Jan–Feb), so the venues module
+ships first. Sign-ups and the manual schedule are needed by the
+parent/leader meetings in early March; check-in by crawl day; money right
+after.
 
 **Phase 0 — Foundation**
-Scaffold, magic-link auth for organizers, roles, RLS, seed 2026 venues and
-event settings, CI.
+Scaffold, magic-link auth for organizers, roles with per-area permissions,
+RLS, seed 2026 venues, contacts and earnings history, CI.
 
-**Phase 1 — Timesheets & check-in (highest value)**
-1. Participant roster (import 2026 list).
-2. QR check-in/out page: pick name (household device remembers its people),
-   location check, punch. Leader toggle at check-in.
-3. Organizer timesheet view: shifts, flags (missing out, outside geofence,
-   overlaps), edits with reasons, manual non-dancing shifts.
-4. Per-dancer statements (replaces the 2026 timesheet .xlsx) and the hours
+**Phase 1 — Venues & outreach**
+1. Venue directory: imported 2026 venues, contacts, social handles, earnings
+   history by day/time, notes and constraints (preferred windows, max visits,
+   flooring).
+2. Prospect list seeded from the "Future ideas" doc (Turning Point, Miller's
+   Ale House, Lucky Peg Cafe, McCleary's and the Marietta taverns, John
+   Wright, JB Dawson's, West Reading Motor Club, the Lititz list, etc.).
+3. Bookings board by status, organizer owner per venue, comms log,
+   follow-ups due.
+4. Public venue interest page: venue and contact info, general days/times
+   checkboxes, notes. Submissions land in a review queue; organizers
+   schedule.
+5. Tourism/media partner contacts (Visit Lancaster, Visit West Reading, TV).
+
+**Phase 2 — Sign-ups & manual schedule**
+1. Participant sign-up form (replaces SignUp Genius): availability per run
+   with correct arrival times, level, gender, special pieces, shirt sign-out,
+   and the participation agreement (it's a job, behavior, appropriate touch,
+   photo posture, money goes to dance funds) accepted by a parent for minors.
+2. Driver sign-up with seats; volunteer sign-ups (support person to stock
+   food and clean, food/water donations, first-aid supplies, set-up).
+3. Manual team builder per run with the §6 checks, kit assignment, walking
+   team flag. Kept planner-ready (inputs and outputs in tables) for a later
+   automated team/route planner, possibly ShamRoute.
+4. Published schedule per run (replaces the Schedule doc), with set list,
+   announcement (mentions Venmo, Zeffy, Cash App) and role checklists.
+
+**Phase 3 — Check-in & timesheets**
+1. QR check-in/out page per §6 rules 1–2.
+2. Organizer timesheet view: shifts, flags, edits with reasons, leader
+   "didn't dance", manual non-dancing shifts.
+3. Per-dancer statements (replaces the 2026 timesheet .xlsx) and the hours
    review flow.
 
-**Phase 2 — Money & payouts**
-Envelope double-count entry, digital tip entries, expenses, mileage, wage
-calc, payouts with deductions and check numbers, final accounting report
-with the year-over-year table.
+**Phase 4 — Day-of**
+Leader view: status taps, add show / ask-around, sign photo per show, money
+bag/envelope checklist. Organizer dashboard of all teams in a run. Replaces
+most Viber traffic and the photo mess.
 
-**Phase 3 — Venues & outreach**
-Venue directory (import 2026 venues, earnings history, social handles),
-bookings board, comms log and follow-ups, public venue availability form,
-post-crawl thank-you tracking.
+**Phase 5 — Money & payouts**
+Envelope double-count per venue, daily digital tips, expenses (incl.
+meals), mileage, wage calc, remainder to booster club, payouts with
+deductions and check numbers, final accounting with the year-over-year
+table.
 
-**Phase 4 — Sign-ups & schedule**
-Participant sign-up with availability per run, level, gender, special
-pieces, agreement acceptance (replaces SignUp Genius). Driver and volunteer
-sign-ups. Team and route builder with the rule checks in §6, then
-auto-suggest teams/routes (geographic grouping, historical earnings).
-Published schedule per run (replaces the Schedule doc).
+**Phase 6 — Follow-ups & summaries**
+Thank-you tracking (photo received, posted, card made, sent), earnings by
+venue/day/time, infographic stats, Excel export.
 
-**Phase 5 — Day-of**
-Leader view: status taps, add show / ask-around, dances performed, envelope
-started. Organizer dashboard of all teams in a run. Replaces most of the
-Viber traffic.
-
-**Phase 6 — Summaries & polish**
-Earnings by venue/day/time, infographic stats, export to Excel, photo per
-show for thank-yous and socials.
+**Later**
+Automated team/route planner; payouts as school credit; per-team payment
+QR codes; sending email/text from the app.
 
 ## 8. Environments & hosting
 
@@ -293,31 +354,39 @@ pause; downgrade after. Separate dev and prod projects. Secrets in
 - Audit trail on every punch edit, envelope count, and payout change.
 - Times stored UTC, shown in America/New_York.
 
-## 10. Open questions
+## 10. Ideas from 2026 folded in
+
+From Heather's "Future ideas" doc, Chris's email and the organizer threads:
+
+| Idea | Where |
+|---|---|
+| Venue form with day/time checkboxes | Phase 1 interest page |
+| New venues and venue feedback | Phase 1 prospects, venue constraints (rule 19) |
+| Visit Lancaster / Visit West Reading | Phase 1 partners |
+| Dancer form instead of SignUp Genius, with contract | Phase 2 sign-up + agreements |
+| Sign-up times must match departures | Rule 20 |
+| Support person, first-aid, food sign-ups | Phase 2 volunteer sign-ups |
+| Appropriate touch and photo posture guidance | Agreement text + leader checklist |
+| Water/snacks, wagon and money bag for downtown team | Walking team kit + checklist |
+| Bills sorted and facing one way | Leader checklist |
+| Business cards/flyers; payment QR codes on the hat | Kit items |
+| Announce Venmo/Zeffy/Cash App | Announcement template |
+| Photo coordination / separate photo channel | Phase 4 sign photo per show |
+| Color-coded speaker kits | `kits` |
+| To-go food / reimbursable meals | `expenses.category = meals` |
+| Scholarships as school credit | Later (payout method) |
+| Optimized routes, even team sizes (Chris) | Manual now, planner later |
+| Use past earnings to pick times (Stephen) | Rule 21 |
+
+## 11. Open questions
 
 Resolved answers get folded into the sections above and removed here.
 
-1. **ShamRoute:** Chris Tonkinson built a route/team prototype after the 2026
-   crawl and proposed joining up with Stephen and Mike Ensslen (donation
-   data). Join forces, reuse his work, or build separately?
-2. **Who punches:** how does someone identify themselves after scanning the
-   generic QR — pick name + PIN, household login, or a remembered device?
-   Can a parent check in several kids at once?
-3. **Check-out away from the studio:** downtown walking teams and dancers
-   picked up from a venue may never come back to the studio. Studio-only
-   check-out, or an organizer override / second geofence?
-4. **Geofence:** radius (e.g. 150 m to cover the parking lot) and what
-   happens when location is denied or inaccurate.
-5. **Leader 1.5×:** who confirms "danced 2+ dances" — the leader per show, or
-   an organizer after the fact?
-6. **Wage remainder:** flooring the wage leaves a few dollars unpaid (2026:
-   ~$16.59). Where does it go?
-7. **Deductions:** are dress/vest rental ($25/$10) the only deductions? Should
-   the "scholarship paid as school credit" idea be in scope?
-8. **Digital tips per venue:** keep daily Venmo/Cash App/Zeffy lump sums, or
-   try per-team QR codes so tips can be attributed to venues?
-9. **Venue form:** OK to have one public page for venues to pick days/times,
-   given everything else is internal?
-10. **Ownership:** does Esther want to run this herself, or keep sending
-    changes to an organizer? Does the booster club treasurer need access?
-11. **2027 dates and runs:** which days (2026 was Fri–Tue)?
+1. **2027 dates and runs:** not confirmed yet.
+2. **School credit:** Heather suggested paying earnings as a credit at the
+   school instead of a check. Decide whether to offer it and what happens to
+   unused credit if a dancer quits.
+3. **ShamRoute:** Stephen to contact Chris about reusing his planner.
+4. **Organizer permissions:** confirm who gets which areas (Esther all;
+   Heather venues/follow-ups; Stephen timesheets/money; others TBD) and
+   whether the booster club treasurer needs access.
