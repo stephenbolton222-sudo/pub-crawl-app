@@ -36,6 +36,10 @@ minus expenses and mileage, is paid out to participants by hours worked.
 | Hours (weighted) | 1,045.50 | 1,791.625 | 1,879.15 |
 | Hourly wage | $17.00 | $15.30 | $18.53 |
 
+2024 and 2025 wages were rounded down by hand (the rule-10 formula gives
+$17.11 and $15.31). 2026 is the first year that matches the formula exactly,
+so it is the reference for tests.
+
 2026 ran Fri 3/13 – Tue 3/17: three runs a day (Breakfast, Lunch, Dinner),
 4 teams per run (occasionally a 5th mini-team of 2 champ dancers), plus
 private/community shows (retirement homes, a university, a homeschool group,

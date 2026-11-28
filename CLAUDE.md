@@ -36,7 +36,16 @@ business rules and build phases. Update it when a decision changes.
   to families or venues.
 - Location is read only at check-in/out time, never tracked continuously.
 
+## Working in this repo
+- Next.js 16 differs from older versions (Proxy instead of Middleware, Cache
+  Components on). Read `node_modules/next/dist/docs/` before using a Next API.
+  Pages that read the session must render it inside `<Suspense>`.
+- Money is integer cents; hours are integer milli-hours (see `src/lib/money.ts`).
+- Run tests with `npm test` (Windows drive-letter fix in `scripts/vitest.mjs`).
+- Typecheck with `npm run typecheck` (generates `PageProps`/`LayoutProps`).
+
 ## Current phase
-Phase 0 — Foundation (not started). Then: 1 venues & outreach, 2 sign-ups &
+Phase 0 — Foundation (in progress on `phase-0-foundation`: scaffold, auth,
+roles/RLS, core lib tests, CI done; venue seeding pending). Then: 1 venues & outreach, 2 sign-ups &
 manual schedule (planner-ready), 3 check-in & timesheets, 4 day-of, 5 money,
 6 follow-ups & summaries. See `docs/spec.md` §7.
