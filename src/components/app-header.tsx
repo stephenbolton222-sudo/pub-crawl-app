@@ -1,34 +1,42 @@
+import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
+import { NAV, NavLinks, StaticNavLinks } from "./nav-links";
 
-const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/venues", label: "Venues" },
-  { href: "/outreach", label: "Outreach" },
-  { href: "/partners", label: "Partners" },
-  { href: "/thank-yous", label: "Thank-yous" },
-];
+export const APP_NAME = "Doherty Petri Lancaster Pub Crawl";
 
+/** Full-width header shared by every organizer page. */
 export function AppHeader() {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link href="/" className="text-lg font-semibold">
-          DP Pub Crawl
-        </Link>
-        <nav className="flex flex-wrap gap-1 text-sm">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-md px-2 py-1 hover:bg-muted">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
+    <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      {/* Thin brand stripe in the logo's colors. */}
+      <div className="flex h-1" aria-hidden="true">
+        <div className="flex-1 bg-brand-magenta" />
+        <div className="flex-1 bg-brand-orange" />
       </div>
-      <form action="/auth/signout" method="post">
-        <Button type="submit" variant="outline" size="sm">
-          Sign out
-        </Button>
-      </form>
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${APP_NAME} home`}>
+          <Image src="/dp-logo.png" alt="" width={36} height={36} className="size-9" priority />
+          <span className="leading-tight">
+            <span className="block text-sm font-semibold text-brand-navy">Doherty Petri</span>
+            <span className="block text-xs text-muted-foreground">Lancaster Pub Crawl</span>
+          </span>
+        </Link>
+        <div className="order-last w-full sm:order-none sm:w-auto sm:flex-1">
+          {/* The active-page highlight needs the URL, so it streams in; plain links show first. */}
+          <Suspense fallback={<StaticNavLinks />}>
+            <NavLinks />
+          </Suspense>
+        </div>
+        <form action="/auth/signout" method="post" className="ml-auto sm:ml-0">
+          <Button type="submit" variant="ghost" size="sm">
+            Sign out
+          </Button>
+        </form>
+      </div>
     </header>
   );
 }
+
+export { NAV };

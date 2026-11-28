@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DP Pub Crawl",
-  description: "Doherty Petri St. Patrick's Day pub crawl organizer",
+  title: { default: "Doherty Petri Lancaster Pub Crawl", template: "%s · DP Lancaster Pub Crawl" },
+  description: "Organizer app for the Doherty Petri School of Irish Dance Lancaster St. Patrick's Day pub crawl.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

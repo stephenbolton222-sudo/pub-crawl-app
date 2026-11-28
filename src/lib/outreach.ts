@@ -132,3 +132,17 @@ export function clean(value: FormDataEntryValue | null | undefined, max = 2000):
   const v = value.trim();
   return v ? v.slice(0, max) : null;
 }
+
+/** Subtle color cue per status (Tailwind classes). */
+export function statusTone(status: string): string | undefined {
+  switch (status) {
+    case "confirmed":
+      return "border-brand-green/40 bg-brand-green/10 text-brand-green-text font-medium";
+    case "interested":
+      return "border-brand-orange/40 bg-brand-orange/10 text-brand-orange-text font-medium";
+    case "declined":
+      return "text-muted-foreground";
+    default:
+      return undefined;
+  }
+}

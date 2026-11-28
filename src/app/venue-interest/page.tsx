@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { ActionForm, Field, TextArea, TextInput } from "@/components/action-form";
 import { WindowGrid } from "@/components/window-grid";
 import { submitInterest } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Host Irish dancers on St. Patrick's Day · Doherty Petri",
+  title: { absolute: "Host Irish dancers on St. Patrick's Day · Doherty Petri" },
   description: "Let the Doherty Petri School of Irish Dance know you'd like a St. Patrick's Day performance.",
 };
 
 export default function VenueInterestPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 py-8">
+      <div className="flex h-1 overflow-hidden rounded-full" aria-hidden="true">
+        <div className="flex-1 bg-brand-magenta" />
+        <div className="flex-1 bg-brand-orange" />
+      </div>
       <header className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">☘ St. Patrick&apos;s Day</p>
+        <div className="flex items-center gap-3">
+          <Image src="/dp-logo.png" alt="Doherty Petri Irish Dance" width={56} height={56} className="size-14" priority />
+          <p className="text-sm font-medium text-brand-green-text">☘ St. Patrick&apos;s Day in Lancaster</p>
+        </div>
         <h1 className="text-2xl font-semibold">Host Irish dancers at your venue</h1>
         <p className="text-sm text-muted-foreground">
           Every year around St. Patrick&apos;s Day, dancers from the Doherty Petri School of Irish Dance visit pubs,

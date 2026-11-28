@@ -114,6 +114,7 @@ export interface BoardItem {
   owner_profile_id: string | null;
   windows: Window[];
   last_contact: string | null;
+  last_note: string | null;
   next_follow_up: string | null;
   open_follow_up_id: string | null;
   last_year_cents: number;
@@ -126,7 +127,7 @@ export async function getBoard(eventId: string, lastYearEventId: string | null):
     supabase
       .from("venue_bookings")
       .select(
-        "id, venue_id, status, owner_profile_id, preferred_windows, venues!inner(name, area, kind, active), venue_comms(id, happened_at, next_follow_up_at, follow_up_done)",
+        "id, venue_id, status, owner_profile_id, preferred_windows, venues!inner(name, area, kind, active), venue_comms(id, happened_at, summary, next_follow_up_at, follow_up_done)",
       )
       .eq("event_id", eventId),
     lastYearEventId
@@ -145,7 +146,7 @@ export async function getBoard(eventId: string, lastYearEventId: string | null):
     owner_profile_id: string | null;
     preferred_windows: unknown;
     venues: { name: string; area: string | null; kind: string; active: boolean };
-    venue_comms: { id: string; happened_at: string; next_follow_up_at: string | null; follow_up_done: boolean }[];
+    venue_comms: { id: string; happened_at: string; summary: string; next_follow_up_at: string | null; follow_up_done: boolean }[];
   };
 
   return ((bookings.data ?? []) as unknown as Row[])
@@ -155,7 +156,8 @@ export async function getBoard(eventId: string, lastYearEventId: string | null):
       const open = comms
         .filter((c) => c.next_follow_up_at && !c.follow_up_done)
         .sort((x, y) => x.next_follow_up_at!.localeCompare(y.next_follow_up_at!))[0];
-      const last = comms.map((c) => c.happened_at).sort().at(-1) ?? null;
+      const lastComm = [...comms].sort((x, y) => x.happened_at.localeCompare(y.happened_at)).at(-1);
+      const last = lastComm?.happened_at ?? null;
       return {
         booking_id: b.id,
         venue_id: b.venue_id,
@@ -166,6 +168,7 @@ export async function getBoard(eventId: string, lastYearEventId: string | null):
         owner_profile_id: b.owner_profile_id,
         windows: parseWindows(b.preferred_windows),
         last_contact: last,
+        last_note: lastComm?.summary ?? null,
         next_follow_up: open?.next_follow_up_at ?? null,
         open_follow_up_id: open?.id ?? null,
         last_year_cents: takings.get(b.venue_id) ?? 0,
