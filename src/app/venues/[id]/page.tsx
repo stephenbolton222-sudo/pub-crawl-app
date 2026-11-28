@@ -2,24 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getOrgContext } from "@/lib/app-data";
 import { formatDollars } from "@/lib/money";
+import { STATUS_LABELS, todayIn } from "@/lib/outreach";
+import { getVenueBookings } from "@/lib/outreach-data";
 import { getVenue } from "@/lib/venues-data";
 import { runSlot } from "@/lib/venues";
+import { ContactsCard, OutreachCard, ThankYouCard } from "./sections";
 
 const OUTCOME_LABELS: Record<string, string> = {
   performed: "$0",
   free_show: "Free show",
   media: "Free (TV)",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  prospect: "Prospect",
-  contacted: "Contacted",
-  interested: "Interested",
-  confirmed: "Confirmed",
-  declined: "Declined",
-  ask_around: "Ask around",
 };
 
 export default function VenuePage({ params }: PageProps<"/venues/[id]">) {
@@ -55,36 +51,45 @@ function formatTime(time: string | null) {
 async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const data = await getVenue(id);
+  const [data, ctx, bookings] = await Promise.all([getVenue(id), getOrgContext(), getVenueBookings(id)]);
   if (!data) notFound();
-  const { venue, shows, summary, byYear, contacts, bookings } = data;
+  const { venue, shows, summary, byYear, contacts } = data;
   const years = Object.keys(byYear).sort().reverse();
   const showsByYear = years.map((year) => ({ year, list: shows.filter((s) => s.show_date.startsWith(year)) }));
+  const today = todayIn(ctx?.current?.timezone);
+  const currentBooking = bookings.find((b) => b.event_id === ctx?.current?.id);
+  const lastClosedBooking = bookings.find((b) => b.event_id === ctx?.lastClosed?.id);
+  const pastBookings = bookings.filter((b) => b.event_status === "closed");
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold">{venue.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {[venue.kind[0].toUpperCase() + venue.kind.slice(1), venue.area, venue.needs_flooring && "needs flooring"]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        <p className="mt-1 text-sm">
-          {venue.address ? (
-            <a
-              className="underline-offset-4 hover:underline"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {venue.address}
-            </a>
-          ) : (
-            <span className="text-muted-foreground">No address yet</span>
-          )}
-        </p>
-        {!venue.active && <p className="mt-1 text-sm font-medium text-destructive">Closed / inactive</p>}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold">{venue.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {[venue.kind[0].toUpperCase() + venue.kind.slice(1), venue.area, venue.needs_flooring && "needs flooring"]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="mt-1 text-sm">
+            {venue.address ? (
+              <a
+                className="underline-offset-4 hover:underline"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {venue.address}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">No address yet</span>
+            )}
+          </p>
+          {!venue.active && <p className="mt-1 text-sm font-medium text-destructive">Closed / inactive</p>}
+        </div>
+        <Link href={`/venues/${venue.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          Edit venue
+        </Link>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -99,9 +104,23 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
           <CardHeader>
             <CardTitle>Notes</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm">{venue.notes}</CardContent>
+          <CardContent className="whitespace-pre-wrap text-sm">{venue.notes}</CardContent>
         </Card>
       )}
+
+      {venue.active && (
+        <OutreachCard
+          booking={currentBooking}
+          venueId={venue.id}
+          event={ctx?.current ?? null}
+          staff={ctx?.staff ?? []}
+          today={today}
+        />
+      )}
+
+      <ContactsCard venueId={venue.id} contacts={contacts} facebook={venue.facebook} instagram={venue.instagram} />
+
+      <ThankYouCard booking={lastClosedBooking} />
 
       {summary.bySlot.length > 0 && (
         <Card>
@@ -135,18 +154,17 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
         </Card>
       )}
       {showsByYear.map(({ year, list }) => (
-      <Card key={year}>
-        <CardHeader>
-          <CardTitle>
-            {year}{" "}
-            <span className="text-sm font-normal text-muted-foreground">
-              · {byYear[year].shows} show{byYear[year].shows === 1 ? "" : "s"} ·{" "}
-              {formatDollars(byYear[year].totalCents)}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {(
+        <Card key={year}>
+          <CardHeader>
+            <CardTitle>
+              {year}{" "}
+              <span className="text-sm font-normal text-muted-foreground">
+                · {byYear[year].shows} show{byYear[year].shows === 1 ? "" : "s"} ·{" "}
+                {formatDollars(byYear[year].totalCents)}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
             <ul className="flex flex-col divide-y text-sm">
               {list.map((s, i) => (
                 <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
@@ -161,60 +179,29 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
                 </li>
               ))}
             </ul>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
       ))}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Contacts &amp; socials</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 text-sm">
-          {contacts.length === 0 && !venue.facebook && !venue.instagram && (
-            <p className="text-muted-foreground">No contacts yet.</p>
-          )}
-          {contacts.map((c) => (
-            <div key={c.id}>
-              <div className="font-medium">
-                {c.name}
-                {c.role && <span className="font-normal text-muted-foreground"> · {c.role}</span>}
-              </div>
-              {c.email && <div>{c.email}</div>}
-              {c.phone && <div>{c.phone}</div>}
-              {c.notes && <div className="text-xs text-muted-foreground">{c.notes.replace(/^\[import\]\s*/, "")}</div>}
-            </div>
-          ))}
-          {venue.facebook && (
-            <a className="underline-offset-4 hover:underline" href={`https://facebook.com/${venue.facebook}`} target="_blank" rel="noreferrer">
-              Facebook: {venue.facebook}
-            </a>
-          )}
-          {venue.instagram && (
-            <a className="underline-offset-4 hover:underline" href={`https://instagram.com/${venue.instagram}`} target="_blank" rel="noreferrer">
-              Instagram: @{venue.instagram}
-            </a>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Booking status</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex flex-col gap-1 text-sm">
-            {bookings
-              .sort((a, b) => (b.events.starts_on ?? "9999").localeCompare(a.events.starts_on ?? "9999"))
-              .map((b) => (
+      {pastBookings.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Past crawls</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col gap-1 text-sm">
+              {pastBookings.map((b) => (
                 <li key={b.id} className="flex justify-between gap-2">
-                  <span>{b.events.name}</span>
-                  <span className="text-muted-foreground">{STATUS_LABELS[b.status] ?? b.status}</span>
+                  <span>{b.event_name}</span>
+                  <span className="text-muted-foreground">
+                    {STATUS_LABELS[b.status as keyof typeof STATUS_LABELS] ?? b.status}
+                  </span>
                 </li>
               ))}
-          </ul>
-        </CardContent>
-      </Card>
+            </ul>
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

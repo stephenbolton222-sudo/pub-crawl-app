@@ -43,9 +43,15 @@ business rules and build phases. Update it when a decision changes.
 - Money is integer cents; hours are integer milli-hours (see `src/lib/money.ts`).
 - Run tests with `npm test` (Windows drive-letter fix in `scripts/vitest.mjs`).
 - Typecheck with `npm run typecheck` (generates `PageProps`/`LayoutProps`).
+- After a Server Action mutates data, call `refresh()` from `next/cache`
+  (or `redirect()`); forms use `ActionForm` in `src/components/action-form.tsx`.
+- `docs/data/` holds the real 2025/2026 records (names of minors, pay,
+  contacts). It is git-ignored; never commit it or anything generated from it.
+  `node scripts/seed-venues.mjs` builds `docs/data/generated/seed-venues.sql`.
+- `supabase db push` / `db query` need `--remote` (the CLI defaults to local).
 
 ## Current phase
-Phase 0 — Foundation (in progress on `phase-0-foundation`: scaffold, auth,
-roles/RLS, core lib tests, CI done; venue seeding pending). Then: 1 venues & outreach, 2 sign-ups &
-manual schedule (planner-ready), 3 check-in & timesheets, 4 day-of, 5 money,
-6 follow-ups & summaries. See `docs/spec.md` §7.
+Phase 0 done. Phase 1 (venues, outreach board, comms, public interest form,
+partners, thank-yous) drafted on `phase-1-outreach`; needs real-world use and
+review. Then: 2 sign-ups & manual schedule (planner-ready), 3 check-in &
+timesheets, 4 day-of, 5 money, 6 summaries. See `docs/spec.md` §7.

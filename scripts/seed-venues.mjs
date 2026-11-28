@@ -162,6 +162,7 @@ for (const r of readCsv("Pub Crawl Accounting 2026 - Earnings.csv")) {
 
 // Social handles from the thank-you tracker.
 let previous = null;
+const followups2026 = [];
 for (const r of readCsv("Pub Crawl 2026 Thank you Cards - Thank You Tracking.csv")) {
   let name = r.Restaurant.trim();
   if (ALIASES[name]) { report.aliases.push(`${name} -> ${ALIASES[name]}`); name = ALIASES[name]; }
@@ -175,6 +176,20 @@ for (const r of readCsv("Pub Crawl 2026 Thank you Cards - Thank You Tracking.csv
   v.facebook = clean(r["FB Handle"], previous?.facebook);
   v.instagram = clean(r["Insta Handle"], previous?.instagram);
   previous = v;
+
+  // Thank-you tracking for 2026 (becomes venue_followups on the 2026 booking).
+  const flag = (x) => /^true$/i.test((x ?? "").trim());
+  const odd = [r["Photo Received"], r["Photo Posted to Socials"]].map((x) => (x ?? "").trim())
+    .filter((x) => x && !/^(true|false)$/i.test(x));
+  followups2026.push({
+    name,
+    photo: flag(r["Photo Received"]),
+    posted: flag(r["Photo Posted to Socials"]),
+    made: flag(r["Thank You Made in Canva"]),
+    sent: flag(r["Thank You Sent"]),
+    notNeeded: odd.some((x) => /not needed/i.test(x)),
+    notes: odd.length ? [...new Set(odd)].join("; ") : null,
+  });
 }
 
 const performed2026 = new Set(venues.keys());
@@ -327,6 +342,25 @@ if (contacts.length) {
     `  ((select org from _ids), (select id from public.venues where organization_id = (select org from _ids) and name = ${q(c.venue)}), ${q(c.name)}, ${q(c.role)}, ${q(c.phone)}, ${q(c.email)}, ${q(`[import] ${c.notes ?? "From Future ideas doc."}`)})`
   ).join(",\n") + ";");
 }
+
+// 2026 thank-you tracker -> venue_followups (only fills rows not yet edited in the app).
+lines.push("insert into public.venue_followups (organization_id, booking_id, photo_received, posted_to_socials, thank_you_made, thank_you_sent, not_needed, notes) values");
+lines.push(followups2026.map((f) =>
+  `  ((select org from _ids), (select b.id from public.venue_bookings b join public.venues v on v.id = b.venue_id where b.event_id = (select e26 from _ids) and v.organization_id = (select org from _ids) and v.name = ${q(f.name)}), ${f.photo}, ${f.posted}, ${f.made}, ${f.sent}, ${f.notNeeded}, ${q(f.notes)})`
+).join(",\n"));
+lines.push("on conflict (booking_id) do nothing;");
+
+// Tourism and media partners named in the spec (contact details to be filled in).
+const PARTNERS = [
+  ["Visit Lancaster", "tourism", "discoverlancaster.com", "Ask about promoting the crawl and listing us in their St. Patrick's Day roundup."],
+  ["Visit West Reading", "tourism", null, "Ask about promoting the West Reading stops."],
+  ["WGAL", "media", "wgal.com", "Unpaid morning news show on 3/17/2026."],
+  ["FOX43", "media", "fox43.com", "Unpaid morning news show on 3/17/2026."],
+  ["LNP | LancasterOnline", "media", "lancasteronline.com", null],
+];
+lines.push("insert into public.outreach_partners (organization_id, name, kind, website, notes) values");
+lines.push(PARTNERS.map(([name, kind, web, notes]) => `  ((select org from _ids), ${q(name)}, ${q(kind)}, ${q(web)}, ${q(notes)})`).join(",\n"));
+lines.push("on conflict (organization_id, name) do nothing;");
 lines.push("commit;");
 
 mkdirSync(join(DATA, "generated"), { recursive: true });

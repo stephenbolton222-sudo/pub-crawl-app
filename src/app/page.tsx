@@ -14,6 +14,21 @@ const ROLE_LABELS: Record<string, string> = {
   dancer: "Dancer",
 };
 
+const SECTIONS = [
+  {
+    href: "/outreach",
+    title: "Outreach",
+    body: "Follow-ups due, and every venue's 2027 status from prospect to confirmed. Interest form replies land here too.",
+  },
+  {
+    href: "/venues",
+    title: "Venues",
+    body: "Every pub, diner and community venue with addresses, 2025 and 2026 takings, best run times and socials.",
+  },
+  { href: "/partners", title: "Partners", body: "Visit Lancaster, WGAL, FOX43 and other tourism and media contacts." },
+  { href: "/thank-yous", title: "Thank-yous", body: "Sign photos, social posts and thank-you cards for last year's venues." },
+];
+
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4">
@@ -24,12 +39,17 @@ export default function Home() {
         <YourRoles />
       </Suspense>
 
-      <Link href="/venues" className="block rounded-xl border p-4 hover:bg-muted">
-        <div className="font-semibold">Venues →</div>
-        <p className="text-sm text-muted-foreground">
-          Every pub, diner and community venue, with addresses, 2025 and 2026 takings, best run times, socials and 2027 prospects.
-        </p>
-      </Link>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SECTIONS.map((s) => (
+          <Link key={s.href} href={s.href} className="block rounded-xl border p-4 hover:bg-muted">
+            <div className="font-semibold">{s.title} →</div>
+            <p className="text-sm text-muted-foreground">{s.body}</p>
+          </Link>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Public venue form to share with pubs: <span className="font-mono">/venue-interest</span>
+      </p>
     </main>
   );
 }

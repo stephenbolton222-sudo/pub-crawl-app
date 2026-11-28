@@ -136,7 +136,12 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; crawl-owned tables carry
 - `venue_comms` — booking_id, channel, direction, summary, at, by,
   next_follow_up_at.
 - `venue_followups` (after the crawl) — booking_id, photo_received,
-  posted_to_socials, thank_you_made, thank_you_sent, feedback.
+  posted_to_socials, thank_you_made, thank_you_sent, not_needed, feedback,
+  notes.
+- `venue_show_history` — past shows imported from accounting records
+  (event, venue, date, time, outcome, amount), before the app had a schedule.
+- `partner_comms` — comms log for `outreach_partners`, same shape as
+  `venue_comms`.
 
 **People & sign-ups**
 - `profiles` — user_id, name, phone, email.
@@ -302,6 +307,29 @@ RLS, seed 2026 venues, contacts and earnings history, CI.
    checkboxes, notes. Submissions land in a review queue; organizers
    schedule.
 5. Tourism/media partner contacts (Visit Lancaster, Visit West Reading, TV).
+6. Thank-you tracking (moved here from Phase 6, Nov 2026): per venue for the
+   last crawl, photo received → posted to socials → card made in Canva →
+   sent, plus "not needed", feedback and notes. Seeded from the 2026
+   Thank You Tracking sheet.
+
+Phase 1 decisions (Nov 2026 draft):
+- Venue history covers 2025 (Final Accounting doc) and 2026 (accounting
+  sheet). Skipped stops ("did not dance, no clients", "didn't go") are not
+  tracked; free shows (community, TV, parade) are, at $0.
+- Preferred windows are weekday × run (Breakfast/Lunch/Dinner) checkboxes,
+  because crawl dates move each year. Organizers still schedule.
+- The public interest form needs no login. It calls a database function
+  (`submit_venue_interest`) that files the reply against the next open
+  crawl; the public can't read anything back. Honeypot field plus a simple
+  flood limit for spam.
+- Logging an outbound contact moves a prospect to "contacted"; logging any
+  contact closes that venue's earlier open follow-up.
+- Attaching a form reply makes the venue "interested" (never downgrades
+  "confirmed"), merges its preferred times, saves the contact and logs the
+  reply in the venue's comms.
+- Venue addresses come from web search (`scripts/data/venue-addresses.json`)
+  with a confidence level; uncertain ones are flagged "Address check" in the
+  venue notes.
 
 **Phase 2 — Sign-ups & manual schedule**
 1. Participant sign-up form (replaces SignUp Genius): availability per run
@@ -335,8 +363,8 @@ deductions and check numbers, final accounting with the year-over-year
 table.
 
 **Phase 6 — Follow-ups & summaries**
-Thank-you tracking (photo received, posted, card made, sent), earnings by
-venue/day/time, infographic stats, Excel export.
+Earnings by venue/day/time, infographic stats, Excel export. (Thank-you
+tracking moved to Phase 1.)
 
 **Later**
 Automated team/route planner; payouts as school credit; per-team payment
