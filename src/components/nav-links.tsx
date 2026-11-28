@@ -8,8 +8,11 @@ export const NAV = [
   { href: "/", label: "Home" },
   { href: "/outreach", label: "Outreach" },
   { href: "/venues", label: "Venues" },
+  { href: "/signups", label: "Sign-ups" },
+  { href: "/schedule", label: "Schedule" },
   { href: "/thank-yous", label: "Thank-yous" },
   { href: "/partners", label: "Partners" },
+  { href: "/settings", label: "Settings" },
 ];
 
 const linkClass =

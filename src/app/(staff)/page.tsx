@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getOrgContext } from "@/lib/app-data";
 import { followUpState, todayIn } from "@/lib/outreach";
@@ -7,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
+  { href: "/signups", title: "Sign-ups", body: "Dancers, drivers and volunteers who signed up, with coverage for every run." },
+  { href: "/schedule", title: "Schedule", body: "Crawl days and runs, the team builder, and printable schedule sheets." },
   { href: "/outreach", title: "Outreach", body: "Every venue's status for this year, who's on it, and the latest note." },
   { href: "/venues", title: "Venues", body: "Addresses, contacts and past takings for every pub, diner and community venue." },
   { href: "/thank-yous", title: "Thank-yous", body: "Sign photos, social posts and thank-you cards after the crawl." },
@@ -40,16 +43,8 @@ export default function Home() {
 
 async function Today() {
   const ctx = await getOrgContext();
-  if (!ctx) {
-    return (
-      <div className="rounded-xl border bg-card p-5">
-        <h1 className="text-xl font-semibold">Welcome</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          You&apos;re signed in, but you don&apos;t have a role yet. Ask the director to add you.
-        </p>
-      </div>
-    );
-  }
+  // Families (no organizer role) use the sign-up page instead.
+  if (!ctx) redirect("/family");
   const supabase = await createClient();
   const today = todayIn(ctx.current?.timezone);
   const [{ data: profile }, board, partnerFollowUps, submissions] = await Promise.all([

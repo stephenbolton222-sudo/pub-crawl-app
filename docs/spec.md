@@ -344,6 +344,30 @@ Phase 1 decisions (Nov 2026 draft):
 4. Published schedule per run (replaces the Schedule doc), with set list,
    announcement (mentions Venmo, Zeffy, Cash App) and role checklists.
 
+Phase 2 decisions (Nov 2026 draft):
+- Families sign in with a magic link and use one page (`/family`): about
+  you → dancers (runs + agreement) → driving → volunteering. Organizers can
+  add dancers who sign up on paper. Sign-ups open/close in Settings.
+- A household is the parent's profile (`households.profile_id`); dancers
+  persist across years like venues. Agreement acceptance (version, typed
+  name, who, when) lives on `event_participants`, one row per dancer per
+  crawl, instead of a separate `agreements` table.
+- Availability rows mean "available" (no status column). Drivers list
+  their runs in `drivers.run_ids`.
+- Leader approval (`can_lead`) is organizer-only, enforced by a trigger.
+  Private notes live in `participant_private_notes` (organizers only).
+- Checklists live in `event_settings.checklists` (leader / driver /
+  walking) next to the set list, announcement and agreement text.
+- Families never read teams directly: `my_schedule()` returns only their
+  dancers' published assignments and `run_arrival_times()` gives rule 20
+  arrival times without exposing rosters.
+- The team builder uses plain forms (pick a person, pick a role, add a
+  stop) instead of drag and drop. Rules 14–19 show as a problem list;
+  publishing with problems is allowed but labelled. Rule 21 shows each
+  venue's past average for the run's slot in the stop picker.
+- Rule 17 uses show length + travel buffer from Settings as the minimum gap
+  between stops (no drive-time lookup yet).
+
 **Phase 3 — Check-in & timesheets**
 1. QR check-in/out page per §6 rules 1–2.
 2. Organizer timesheet view: shifts, flags, edits with reasons, leader
