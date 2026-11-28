@@ -2,7 +2,7 @@
 
 Where the app is, what to try, and what's still open. Newest first.
 
-## Phase 2 draft: sign-ups & manual schedule (branch `phase-2-signups`)
+## Phase 2: sign-ups & manual schedule (merged to `main`)
 
 **For families: `/family`** (sign in with email)
 1. About you: name, phone, emergency contact.

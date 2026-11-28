@@ -58,7 +58,7 @@ business rules and build phases. Update it when a decision changes.
   `<details>`. Every delete goes through `ConfirmButton`.
 
 ## Current phase
-Phases 0–1 merged to `main`. Phase 2 (family sign-ups, drivers/volunteers,
-team builder, schedule sheets, settings) drafted on `phase-2-signups`.
+Phases 0–2 merged to `main`. Phase 2 (family sign-ups, drivers/volunteers,
+team builder, schedule sheets, settings) still needs a signed-in click-through.
 See `docs/STATUS.md` for what's done and what to check. Then: 3 check-in &
 timesheets, 4 day-of, 5 money, 6 summaries. See `docs/spec.md` §7.
