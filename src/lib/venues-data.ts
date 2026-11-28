@@ -12,11 +12,24 @@ export interface VenueRow {
   instagram: string | null;
   notes: string | null;
   address: string | null;
+  active: boolean;
 }
 
 export interface VenueListItem extends VenueRow {
+  /** All years combined. */
   summary: VenueSummary;
+  /** Per crawl year, e.g. { "2025": …, "2026": … }. */
+  byYear: Record<string, VenueSummary>;
   status2027: string | null;
+}
+
+export function summarizeByYear(shows: PastShow[]): Record<string, VenueSummary> {
+  const groups = new Map<string, PastShow[]>();
+  for (const s of shows) {
+    const year = s.showDate.slice(0, 4);
+    groups.set(year, [...(groups.get(year) ?? []), s]);
+  }
+  return Object.fromEntries([...groups].map(([year, list]) => [year, summarizeVenue(list)]));
 }
 
 type HistoryRow = {
@@ -40,7 +53,7 @@ export async function listVenues(): Promise<VenueListItem[]> {
   const [venues, history, bookings] = await Promise.all([
     supabase
       .from("venues")
-      .select("id, name, area, kind, needs_flooring, facebook, instagram, notes, address")
+      .select("id, name, area, kind, needs_flooring, facebook, instagram, notes, address, active")
       .order("name"),
     supabase.from("venue_show_history").select("venue_id, show_date, show_time, outcome, amount_cents"),
     supabase.from("venue_bookings").select("venue_id, status, events!inner(name, starts_on, status)"),
@@ -62,11 +75,15 @@ export async function listVenues(): Promise<VenueListItem[]> {
     if (b.events.status !== "closed") upcoming.set(b.venue_id, b.status);
   }
 
-  return (venues.data as VenueRow[]).map((v) => ({
-    ...v,
-    summary: summarizeVenue(showsByVenue.get(v.id) ?? []),
-    status2027: upcoming.get(v.id) ?? null,
-  }));
+  return (venues.data as VenueRow[]).map((v) => {
+    const shows = showsByVenue.get(v.id) ?? [];
+    return {
+      ...v,
+      summary: summarizeVenue(shows),
+      byYear: summarizeByYear(shows),
+      status2027: upcoming.get(v.id) ?? null,
+    };
+  });
 }
 
 export async function getVenue(id: string) {
@@ -74,7 +91,7 @@ export async function getVenue(id: string) {
   const [venue, history, contacts, bookings] = await Promise.all([
     supabase
       .from("venues")
-      .select("id, name, area, kind, needs_flooring, facebook, instagram, notes, address")
+      .select("id, name, area, kind, needs_flooring, facebook, instagram, notes, address, active")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -97,6 +114,7 @@ export async function getVenue(id: string) {
     venue: venue.data as VenueRow,
     shows,
     summary: summarizeVenue(shows.map(toPastShow)),
+    byYear: summarizeByYear(shows.map(toPastShow)),
     contacts: contacts.data ?? [],
     bookings: (bookings.data ?? []) as unknown as {
       id: string;

@@ -10,7 +10,7 @@ export default function VenuesPage() {
       <div>
         <h1 className="text-2xl font-semibold">Venues</h1>
         <p className="text-sm text-muted-foreground">
-          Every place we&apos;ve performed or want to try, with 2026 takings from the accounting sheet.
+          Every place we&apos;ve performed or want to try, with 2025 and 2026 takings from the accounting records.
         </p>
       </div>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}>

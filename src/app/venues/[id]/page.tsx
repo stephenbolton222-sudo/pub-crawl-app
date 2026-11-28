@@ -59,7 +59,9 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const data = await getVenue(id);
   if (!data) notFound();
-  const { venue, shows, summary, contacts, bookings } = data;
+  const { venue, shows, summary, byYear, contacts, bookings } = data;
+  const years = Object.keys(byYear).sort().reverse();
+  const showsByYear = years.map((year) => ({ year, list: shows.filter((s) => s.show_date.startsWith(year)) }));
 
   return (
     <>
@@ -70,12 +72,26 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">{venue.address ?? "No address yet"}</p>
+        <p className="mt-1 text-sm">
+          {venue.address ? (
+            <a
+              className="underline-offset-4 hover:underline"
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {venue.address}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">No address yet</span>
+          )}
+        </p>
+        {!venue.active && <p className="mt-1 text-sm font-medium text-destructive">Closed / inactive</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="2026 takings" value={summary.totalCents ? formatDollars(summary.totalCents) : "—"} />
-        <Stat label="Paid shows" value={String(summary.paidShows)} />
+        <Stat label="2025 takings" value={byYear["2025"] ? formatDollars(byYear["2025"].totalCents) : "—"} />
+        <Stat label="2026 takings" value={byYear["2026"] ? formatDollars(byYear["2026"].totalCents) : "—"} />
         <Stat label="Average per show" value={summary.averageCents ? formatDollars(summary.averageCents) : "—"} />
         <Stat label="Best run" value={summary.bestSlot?.slot ?? "—"} />
       </div>
@@ -110,16 +126,30 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
         </Card>
       )}
 
-      <Card>
+      {showsByYear.length === 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Shows</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">We haven&apos;t performed here yet.</p>
+          </CardContent>
+        </Card>
+      )}
+      {showsByYear.map(({ year, list }) => (
+      <Card key={year}>
         <CardHeader>
-          <CardTitle>2026 shows</CardTitle>
+          <CardTitle>
+            {year} shows{" "}
+            <span className="text-sm font-normal text-muted-foreground">
+              · {list.length} · {formatDollars(byYear[year].totalCents)}
+            </span>
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          {shows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No shows here yet.</p>
-          ) : (
+          {(
             <ul className="flex flex-col divide-y text-sm">
-              {shows.map((s, i) => (
+              {list.map((s, i) => (
                 <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
                   <span>
                     {formatDate(s.show_date)} {formatTime(s.show_time)}
@@ -135,6 +165,7 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
           )}
         </CardContent>
       </Card>
+      ))}
 
       <Card>
         <CardHeader>

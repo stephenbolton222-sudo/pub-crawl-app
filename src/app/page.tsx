@@ -27,7 +27,7 @@ export default function Home() {
       <Link href="/venues" className="block rounded-xl border p-4 hover:bg-muted">
         <div className="font-semibold">Venues →</div>
         <p className="text-sm text-muted-foreground">
-          Every pub, diner and community venue, with 2026 takings, best run times, socials and 2027 prospects.
+          Every pub, diner and community venue, with addresses, 2025 and 2026 takings, best run times, socials and 2027 prospects.
         </p>
       </Link>
     </main>

@@ -1,8 +1,8 @@
-// Builds SQL that imports 2026 venues, show history, social handles, contacts
+// Builds SQL that imports 2025 and 2026 venues, addresses, show history, social handles, contacts
 // and 2027 prospects from the private exports in docs/data/ (git-ignored).
 //
-//   node scripts/seed-venues-2026.mjs
-//   npx supabase db query --remote -f docs/data/generated/seed-venues-2026.sql
+//   node scripts/seed-venues.mjs
+//   npx supabase db query --remote -f docs/data/generated/seed-venues.sql
 //
 // The output SQL holds real data, so it is written under docs/data/ too.
 // Safe to re-run: venues upsert by name; 2026 history is replaced.
@@ -15,6 +15,9 @@ const ORG_NAME = "Doherty Petri";
 const EVENT_2026 = "St. Patrick's Day Pub Crawl 2026";
 const EVENT_2027 = "St. Patrick's Day Pub Crawl 2027";
 const SOURCE = "2026 accounting sheet";
+const SOURCE_2025 = "2025 final accounting doc";
+const EVENT_2025 = "St. Patrick's Day Pub Crawl 2025";
+const REMOVED = ["Black Horse Tavern"];
 
 // ── CSV ─────────────────────────────────────────────────────────────────────
 function parseCsv(text) {
@@ -100,7 +103,6 @@ const NOTES = {
 
 // 2027 prospects from "Future ideas for planning and venues to add".
 const PROSPECTS = {
-  "Black Horse Tavern": "Contact listed in Future ideas doc; may be the same as Black Sheep Tavern.",
   "Lucky Peg Cafe": null,
   "John Wright Restaurant (Columbia)": "Had a St Patrick's Day event.",
   "JB Dawson's": "At the mall; had St Patrick's specials.",
@@ -170,6 +172,7 @@ for (const r of readCsv("Pub Crawl 2026 Thank you Cards - Thank You Tracking.csv
 }
 
 const performed2026 = new Set(venues.keys());
+
 for (const [name, note] of Object.entries(PROSPECTS)) {
   const v = ensure(name);
   v.notes = [v.notes, note].filter(Boolean).join(" ") || null;
@@ -178,16 +181,91 @@ for (const [name, note] of Object.entries(PROSPECTS)) {
 const contacts = JSON.parse(readFileSync(join(DATA, "venue-contacts.json"), "utf8"));
 for (const c of contacts) ensure(c.venue);
 
+// ── 2025: "Pub Crawl 2025 Final Accounting" (one "time | venue | $amount" line per show) ──
+const ALIASES_2025 = {
+  "Stubby's (Downtown)": "Stubby's (Frederick St)", "Stubby's (downtown)": "Stubby's (Frederick St)",
+  "Stubby's (Oregon Pk)": "Stubby's (Oregon Pike)", "Lyndon Diner (Lancaster)": "Lyndon Diner",
+  "Lydon Diner (York)": "Lyndon Diner (York)", "Springhouse Brewing Company": "Springhouse Brewing Co",
+  "Springhouse Brewing": "Springhouse Brewing Co", "Springhouse Brewing Co.": "Springhouse Brewing Co",
+  "Pour Man's Brewing": "Pour Man's Brewing Co (Ephrata)", "St. Boniface": "St. Boniface (Ephrata)",
+  "Hinkle's": "Hinkle's (Columbia)", "Quips": "Quip's", "Knight & Day Diner": "Knight and Day", "Dipco": "DipCo",
+  "Centerville Diner 1": "Centerville Diner (Centerville)", "Centerville Diner 2": "Centerville Diner (Mount Joy)",
+  "Centerville Diner (Mt. Joy)": "Centerville Diner (Mount Joy)", "Bulls Head Inn": "Bull's Head Inn",
+  "Black Forest": "Black Forest Brewery", "Britain Hill Venue": "Britain Hill Vineyard", "Sly Fox": "Sly Fox (W Reading)",
+  "New Holland Coffee Company": "New Holland Coffee Co", "American Bar and Grill": "American Bar & Grill",
+  "Yorketown Hotel (with York St. Patrick's Day Parade)": "Yorktowne Hotel",
+  "York St. Patrick's Day Parade – Honorable Mention, 2nd place Irish Dance Group Award": "York Parade",
+  "Artifice Ale & Mead": "Artifice Ale & Meads",
+};
+const KIND_2025 = {
+  brewery: ["Black Forest Brewery", "Our Town Brewery", "Columbia Kettle Works", "Artifice Ale & Meads", "Chatty Monk"],
+  pub: ["Flanagan's", "Lancaster Sports Bar", "Dan's Pub", "American Bar & Grill", "Ugly Oyster", "Old Lincoln House"],
+  diner: ["Park Place Diner", "Ephrata Plaza Diner", "Lyndon Diner (York)"],
+  restaurant: ["Old Hickory Grill", "New Cloister Restaurant", "Mesa Moreira"],
+  retirement: ["Masonic Homes"],
+};
+const AREA_2025 = { "Black Forest Brewery": "Ephrata", "Old Lincoln House": "Ephrata", "Ephrata Plaza Diner": "Ephrata",
+  "New Cloister Restaurant": "Ephrata", "Lyndon Diner (York)": "York", "Yorktowne Hotel": "York", "Streets of Reading": "Reading",
+  "Columbia Kettle Works": "Lancaster", "Musser Park": "Downtown Lancaster", "Hamilton Club": "Downtown Lancaster" };
+
+const DAYS_2025 = { Friday: "2025-03-14", Saturday: "2025-03-15", Sunday: "2025-03-16", Monday: "2025-03-17" };
+const history2025 = [];
+{
+  const text = readFileSync(join(DATA, "docs-txt", "Pub Crawl 2025 Final Accounting.txt"), "utf8")
+    .replace(/[‘’]/g, "'").replace(/\r/g, "");
+  let date = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (/^Total Performances/i.test(line)) break;
+    const day = line.match(/^(Friday|Saturday|Sunday|Monday),\s+March/i);
+    if (day) { date = DAYS_2025[day[1][0].toUpperCase() + day[1].slice(1).toLowerCase()]; continue; }
+    const m = date && line.match(/^(\d{1,2}):(\d{2})\s*([ap]m)\s*\|\s*(.+?)\s*\|\s*(.+)$/i);
+    if (!m) continue;
+    let [, hh, mm, ampm, venue, amountText] = m;
+    let h = Number(hh) % 12 + (ampm.toLowerCase() === "pm" ? 12 : 0);
+    if (h === 23) { h = 11; report.fixes.push(`2025 ${date} ${venue}: 11:${mm}pm -> 11:${mm}am`); }
+    const name = ALIASES_2025[venue.trim()] ?? venue.trim();
+    // "$117.53 + $750.00 (from owner...)" sums; otherwise the first amount (it already includes extras).
+    const amounts = [...amountText.matchAll(/\$?\s*([\d,]+(?:\.\d+)?)/g)].map((x) => parseFloat(x[1].replace(/,/g, "")));
+    const total = /\+/.test(amountText) ? amounts.reduce((s, a) => s + a, 0) : amounts[0];
+    const extra = amountText.replace(/^\$?\s*[\d,]+(?:\.\d+)?\s*/, "").trim();
+    const v = ensure(name);
+    if (v.kind === "other") v.kind = Object.keys(KIND_2025).find((k) => KIND_2025[k].includes(name)) ?? v.kind;
+    v.area ??= AREA_2025[name] ?? null;
+    history2025.push({ name, date, time: `${String(h).padStart(2, "0")}:${mm}`,
+      amount: Math.round(total * 100), note: extra || null, outcome: "performed" });
+  }
+}
+const performed2025 = new Set(history2025.map((h) => h.name));
+
+// ── Addresses and corrections from web search (public info, committed) ──
+const addresses = JSON.parse(readFileSync(join(process.cwd(), "scripts", "data", "venue-addresses.json"), "utf8")).venues;
+for (const [name, a] of Object.entries(addresses)) {
+  if (!venues.has(name)) { report.unmatchedAddresses = [...(report.unmatchedAddresses ?? []), name]; continue; }
+  const v = venues.get(name);
+  v.address = a.address ?? null;
+  if (a.area) v.area = a.area;
+  else if (!v.area && a.address) v.area = a.address.split(",").at(-2)?.trim() ?? null; // city
+  if (a.kind) v.kind = a.kind;
+  if (a.inactive) v.inactive = true;
+  if (a.confidence !== "high" && a.note) v.notes = [v.notes, `Address check: ${a.note}`].filter(Boolean).join(" ");
+  else if (a.note) v.notes = [v.notes, a.note].filter(Boolean).join(" ");
+}
 // ── SQL ─────────────────────────────────────────────────────────────────────
 const q = (v) => (v === null || v === undefined ? "null" : `'${String(v).replace(/'/g, "''")}'`);
 const lines = [];
-lines.push("-- GENERATED by scripts/seed-venues-2026.mjs. Contains real data; do not commit.");
+lines.push("-- GENERATED by scripts/seed-venues.mjs. Contains real data; do not commit.");
 lines.push("begin;");
 lines.push(`do $$
-declare org uuid; e26 uuid; e27 uuid;
+declare org uuid; e25 uuid; e26 uuid; e27 uuid;
 begin
   select id into org from public.organizations where name = ${q(ORG_NAME)};
   if org is null then raise exception 'Run supabase/snippets/bootstrap.sql first'; end if;
+  select id into e25 from public.events where organization_id = org and name = ${q(EVENT_2025)};
+  if e25 is null then
+    insert into public.events (organization_id, name, starts_on, ends_on, status)
+    values (org, ${q(EVENT_2025)}, '2025-03-14', '2025-03-17', 'closed') returning id into e25;
+  end if;
   select id into e26 from public.events where organization_id = org and name = ${q(EVENT_2026)};
   if e26 is null then
     insert into public.events (organization_id, name, starts_on, ends_on, status)
@@ -195,36 +273,46 @@ begin
   end if;
   select id into e27 from public.events where organization_id = org and name = ${q(EVENT_2027)};
   if e27 is null then raise exception '2027 event missing; run bootstrap.sql'; end if;
-  create temp table _ids (org uuid, e26 uuid, e27 uuid) on commit drop;
-  insert into _ids values (org, e26, e27);
+  create temp table _ids (org uuid, e25 uuid, e26 uuid, e27 uuid) on commit drop;
+  insert into _ids values (org, e25, e26, e27);
 end $$;`);
 
-lines.push("insert into public.venues (organization_id, name, area, kind, needs_flooring, facebook, instagram, notes) values");
+// Venues merged into another name (cascades their bookings/contacts).
+lines.push(`delete from public.venues where organization_id = (select org from _ids) and name in (${REMOVED.map(q).join(", ")});`);
+
+lines.push("insert into public.venues (organization_id, name, address, area, kind, needs_flooring, facebook, instagram, notes, active) values");
 lines.push([...venues].map(([name, v]) =>
-  `  ((select org from _ids), ${q(name)}, ${q(v.area)}, ${q(v.kind)}, ${v.flooring}, ${q(v.facebook)}, ${q(v.instagram)}, ${q(v.notes)})`
+  `  ((select org from _ids), ${q(name)}, ${q(v.address)}, ${q(v.area)}, ${q(v.kind)}, ${v.flooring}, ${q(v.facebook)}, ${q(v.instagram)}, ${q(v.notes)}, ${!v.inactive})`
 ).join(",\n"));
+// The import is the source of truth until organizers start editing venues in the app.
 lines.push(`on conflict (organization_id, name) do update set
-  area = coalesce(public.venues.area, excluded.area), kind = excluded.kind,
+  address = coalesce(excluded.address, public.venues.address),
+  area = coalesce(excluded.area, public.venues.area), kind = excluded.kind,
   needs_flooring = public.venues.needs_flooring or excluded.needs_flooring,
   facebook = coalesce(excluded.facebook, public.venues.facebook),
   instagram = coalesce(excluded.instagram, public.venues.instagram),
-  notes = coalesce(public.venues.notes, excluded.notes);`);
+  notes = excluded.notes, active = excluded.active;`);
 
-lines.push(`delete from public.venue_show_history where source = ${q(SOURCE)} and event_id = (select e26 from _ids);`);
-lines.push("insert into public.venue_show_history (organization_id, event_id, venue_id, show_date, show_time, outcome, amount_cents, note, source) values");
-lines.push(history.map((h) =>
-  `  ((select org from _ids), (select e26 from _ids), (select id from public.venues where organization_id = (select org from _ids) and name = ${q(h.name)}), ${q(h.date)}, ${q(h.time)}, ${q(h.outcome)}, ${h.amount ?? "null"}, ${q(h.note)}, ${q(SOURCE)})`
-).join(",\n") + ";");
+const historySql = (rows, eventCol, source) => [
+  `delete from public.venue_show_history where source = ${q(source)} and event_id = (select ${eventCol} from _ids);`,
+  "insert into public.venue_show_history (organization_id, event_id, venue_id, show_date, show_time, outcome, amount_cents, note, source) values",
+  rows.map((h) =>
+    `  ((select org from _ids), (select ${eventCol} from _ids), (select id from public.venues where organization_id = (select org from _ids) and name = ${q(h.name)}), ${q(h.date)}, ${q(h.time)}, ${q(h.outcome)}, ${h.amount ?? "null"}, ${q(h.note)}, ${q(source)})`
+  ).join(",\n") + ";",
+];
+lines.push(...historySql(history, "e26", SOURCE));
+lines.push(...historySql(history2025, "e25", SOURCE_2025));
 
-// 2026 bookings: confirmed for everyone who appeared. 2027: everyone starts as a prospect.
-lines.push(`insert into public.venue_bookings (organization_id, event_id, venue_id, status)
-select (select org from _ids), (select e26 from _ids), v.id, 'confirmed'
-from public.venues v where v.organization_id = (select org from _ids) and v.name in (${[...performed2026].map(q).join(", ")})
-on conflict (event_id, venue_id) do nothing;`);
-lines.push(`insert into public.venue_bookings (organization_id, event_id, venue_id, status)
-select (select org from _ids), (select e27 from _ids), v.id, 'prospect'
-from public.venues v where v.organization_id = (select org from _ids) and v.active
-on conflict (event_id, venue_id) do nothing;`);
+const bookingsSql = (eventCol, status, names) => `insert into public.venue_bookings (organization_id, event_id, venue_id, status)
+select (select org from _ids), (select ${eventCol} from _ids), v.id, ${q(status)}
+from public.venues v where v.organization_id = (select org from _ids) and ${names ? `v.name in (${names.map(q).join(", ")})` : "v.active"}
+on conflict (event_id, venue_id) do nothing;`;
+// Past years: confirmed for everyone who appeared. 2027: every active venue starts as a prospect.
+lines.push(bookingsSql("e25", "confirmed", [...performed2025]));
+lines.push(bookingsSql("e26", "confirmed", [...performed2026]));
+lines.push(bookingsSql("e27", "prospect", null));
+lines.push(`delete from public.venue_bookings b using public.venues v
+  where b.venue_id = v.id and b.event_id = (select e27 from _ids) and not v.active and b.status = 'prospect';`);
 
 lines.push(`delete from public.venue_contacts where organization_id = (select org from _ids) and notes like '[import]%';`);
 if (contacts.length) {
@@ -236,11 +324,17 @@ if (contacts.length) {
 lines.push("commit;");
 
 mkdirSync(join(DATA, "generated"), { recursive: true });
-const out = join(DATA, "generated", "seed-venues-2026.sql");
+const out = join(DATA, "generated", "seed-venues.sql");
 writeFileSync(out, lines.join("\n") + "\n");
 
-const total = history.reduce((s, h) => s + (h.amount ?? 0), 0);
+const sum = (rows) => (rows.reduce((s, h) => s + (h.amount ?? 0), 0) / 100).toFixed(2);
+const byVenue2025 = {};
+for (const h of history2025) byVenue2025[h.name] = (byVenue2025[h.name] ?? 0) + h.amount;
 console.log(JSON.stringify({
-  out, venues: venues.size, performed2026: performed2026.size, prospects: Object.keys(PROSPECTS).length,
-  showRows: history.length, venueTakings: (total / 100).toFixed(2), contacts: contacts.length, ...report,
+  out, venues: venues.size, withAddress: [...venues.values()].filter((v) => v.address).length,
+  performed2025: performed2025.size, performed2026: performed2026.size, prospects: Object.keys(PROSPECTS).length,
+  shows2025: history2025.length, takings2025: sum(history2025),
+  shows2026: history.length, takings2026: sum(history), contacts: contacts.length, ...report,
+  new2025Venues: [...performed2025].filter((n) => !performed2026.has(n) && !PROSPECTS[n] && !(n in PROSPECTS)),
+  byVenue2025: Object.fromEntries(Object.entries(byVenue2025).map(([k, v]) => [k, (v / 100).toFixed(2)])),
 }, null, 2));
