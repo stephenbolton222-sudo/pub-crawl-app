@@ -26,7 +26,7 @@ const selectClass =
 const yearTotal = (v: VenueListItem, year: string) => v.byYear[year]?.totalCents ?? 0;
 const visitedIn = (v: VenueListItem, year: string) => {
   const s = v.byYear[year];
-  return Boolean(s && s.paidShows + s.unpaidShows > 0);
+  return Boolean(s && s.shows + s.skipped > 0);
 };
 const everVisited = (v: VenueListItem) => Object.keys(v.byYear).length > 0;
 
@@ -194,7 +194,10 @@ function YearCell({ v, year }: { v: VenueListItem; year: string }) {
   return (
     <td className="p-2 text-right tabular-nums">
       {s.totalCents ? formatDollars(s.totalCents) : "$0"}
-      <span className="ml-1 text-xs text-muted-foreground">({s.paidShows + s.unpaidShows})</span>
+      <span className="ml-1 text-xs text-muted-foreground">
+        ({s.shows}
+        {s.skipped ? `, ${s.skipped} skipped` : ""})
+      </span>
     </td>
   );
 }

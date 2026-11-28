@@ -8,11 +8,11 @@ import { getVenue } from "@/lib/venues-data";
 import { runSlot } from "@/lib/venues";
 
 const OUTCOME_LABELS: Record<string, string> = {
-  performed: "Performed",
-  no_audience: "No audience",
+  performed: "$0",
+  no_audience: "Skipped (no audience)",
   free_show: "Free show",
-  cancelled: "Didn't go",
-  media: "Media",
+  cancelled: "Skipped (didn't go)",
+  media: "Free (TV)",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -140,9 +140,11 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
       <Card key={year}>
         <CardHeader>
           <CardTitle>
-            {year} shows{" "}
+            {year}{" "}
             <span className="text-sm font-normal text-muted-foreground">
-              · {list.length} · {formatDollars(byYear[year].totalCents)}
+              · {byYear[year].shows} show{byYear[year].shows === 1 ? "" : "s"}
+              {byYear[year].skipped ? `, ${byYear[year].skipped} skipped` : ""} ·{" "}
+              {formatDollars(byYear[year].totalCents)}
             </span>
           </CardTitle>
         </CardHeader>

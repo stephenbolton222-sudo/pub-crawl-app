@@ -43,15 +43,25 @@ describe("summarizeVenue", () => {
     expect(s.bestSlot?.averageCents).toBe(22_474);
   });
 
-  it("counts unpaid visits but not cancellations", () => {
+  it("separates skipped stops from shows danced", () => {
     const s = summarizeVenue([
       { showDate: "2026-03-13", showTime: "11:15", outcome: "no_audience", amountCents: null },
       { showDate: "2026-03-13", showTime: "10:00", outcome: "free_show", amountCents: null },
       { showDate: "2026-03-17", showTime: "20:00", outcome: "cancelled", amountCents: null },
     ]);
+    expect(s.shows).toBe(1); // the free show
     expect(s.paidShows).toBe(0);
-    expect(s.unpaidShows).toBe(2);
+    expect(s.skipped).toBe(2);
     expect(s.averageCents).toBe(0);
     expect(s.bestSlot).toBeNull();
+  });
+
+  it("does not let skipped stops drag down the average", () => {
+    const s = summarizeVenue([
+      { showDate: "2026-03-13", showTime: "17:00", outcome: "performed", amountCents: 20_000 },
+      { showDate: "2026-03-14", showTime: "11:15", outcome: "no_audience", amountCents: null },
+    ]);
+    expect(s.averageCents).toBe(20_000);
+    expect(s.skipped).toBe(1);
   });
 });

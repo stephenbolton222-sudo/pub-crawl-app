@@ -132,7 +132,8 @@ const outcomeOf = (comment, name, amount) => {
   if (KIND.media.includes(name) || /news show/i.test(comment)) return "media";
   if (/didn'?t go/i.test(comment)) return "cancelled";
   if (/free show/i.test(comment)) return "free_show";
-  if (amount === null && /(did not|didn'?t) dance|no winnings/i.test(comment)) return "no_audience";
+  if (amount === null && /(did not|didn'?t) dance/i.test(comment)) return "no_audience"; // skipped stop
+  // e.g. York Parade "No winnings": they marched, just earned $0.
   return "performed";
 };
 

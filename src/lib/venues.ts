@@ -2,6 +2,12 @@
 
 import type { Cents } from "./money";
 
+/**
+ * performed: danced (paid, or $0 like a parade with no prize)
+ * free_show / media: danced for free by arrangement
+ * no_audience: team arrived but skipped dancing (no clients)
+ * cancelled: team never went
+ */
 export type ShowOutcome = "performed" | "no_audience" | "free_show" | "cancelled" | "media";
 export type RunSlot = "Breakfast" | "Lunch" | "Dinner";
 
@@ -22,6 +28,9 @@ export function runSlot(time: string | null): RunSlot | null {
   return "Dinner";
 }
 
+export const isSkipped = (s: Pick<PastShow, "outcome">) =>
+  s.outcome === "no_audience" || s.outcome === "cancelled";
+
 export interface SlotSummary {
   slot: RunSlot;
   shows: number;
@@ -31,10 +40,13 @@ export interface SlotSummary {
 
 export interface VenueSummary {
   totalCents: Cents;
-  /** Shows where the team danced and passed the hat (or was paid). */
+  /** Shows the team actually danced, paid or not. */
+  shows: number;
+  /** Of those, how many brought in money. */
   paidShows: number;
-  /** Visits with no money: no audience, free show or media. Cancelled visits are excluded. */
-  unpaidShows: number;
+  /** Stops on the schedule that were skipped (no audience, or never went). */
+  skipped: number;
+  /** Average takings per show danced. */
   averageCents: Cents;
   bestSlot: SlotSummary | null;
   bySlot: SlotSummary[];
@@ -43,12 +55,12 @@ export interface VenueSummary {
 const SLOTS: RunSlot[] = ["Breakfast", "Lunch", "Dinner"];
 
 export function summarizeVenue(shows: PastShow[]): VenueSummary {
-  const visits = shows.filter((s) => s.outcome !== "cancelled");
-  const paid = visits.filter((s) => (s.amountCents ?? 0) > 0);
+  const danced = shows.filter((s) => !isSkipped(s));
+  const paid = danced.filter((s) => (s.amountCents ?? 0) > 0);
   const totalCents = paid.reduce((sum, s) => sum + (s.amountCents ?? 0), 0);
 
   const bySlot = SLOTS.map((slot) => {
-    const inSlot = paid.filter((s) => runSlot(s.showTime) === slot);
+    const inSlot = danced.filter((s) => runSlot(s.showTime) === slot);
     const total = inSlot.reduce((sum, s) => sum + (s.amountCents ?? 0), 0);
     return {
       slot,
@@ -56,7 +68,7 @@ export function summarizeVenue(shows: PastShow[]): VenueSummary {
       totalCents: total,
       averageCents: inSlot.length ? Math.round(total / inSlot.length) : 0,
     };
-  }).filter((s) => s.shows > 0);
+  }).filter((s) => s.shows > 0 && s.totalCents > 0);
 
   const bestSlot = bySlot.reduce<SlotSummary | null>(
     (best, s) => (!best || s.averageCents > best.averageCents ? s : best),
@@ -65,9 +77,10 @@ export function summarizeVenue(shows: PastShow[]): VenueSummary {
 
   return {
     totalCents,
+    shows: danced.length,
     paidShows: paid.length,
-    unpaidShows: visits.length - paid.length,
-    averageCents: paid.length ? Math.round(totalCents / paid.length) : 0,
+    skipped: shows.length - danced.length,
+    averageCents: danced.length ? Math.round(totalCents / danced.length) : 0,
     bestSlot,
     bySlot,
   };
