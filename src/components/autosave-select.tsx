@@ -12,7 +12,7 @@ export function AutoSaveSelect({
   options,
   label,
   className,
-  tone,
+  tones,
 }: {
   action: (form: FormData) => Promise<void>;
   fields: Record<string, string>;
@@ -21,7 +21,8 @@ export function AutoSaveSelect({
   options: { value: string; label: string }[];
   label: string;
   className?: string;
-  tone?: (value: string) => string | undefined;
+  /** Extra classes per value, e.g. { confirmed: "text-green-700" }. A plain object so server pages can pass it. */
+  tones?: Record<string, string>;
 }) {
   const [current, setCurrent] = useState(value);
   const [pending, start] = useTransition();
@@ -44,7 +45,7 @@ export function AutoSaveSelect({
       className={cn(
         "h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm outline-none transition-opacity focus-visible:ring-3 focus-visible:ring-ring/50",
         pending && "opacity-60",
-        tone?.(current),
+        tones?.[current],
         className,
       )}
     >

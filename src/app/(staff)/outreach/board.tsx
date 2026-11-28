@@ -6,7 +6,7 @@ import { AutoSaveSelect } from "@/components/autosave-select";
 import { Input } from "@/components/ui/input";
 import type { StaffMember } from "@/lib/app-data";
 import { formatDollars } from "@/lib/money";
-import { BOOKING_STATUSES, STATUS_LABELS, followUpState, statusTone, type BookingStatus } from "@/lib/outreach";
+import { BOOKING_STATUSES, STATUS_LABELS, followUpState, STATUS_TONES, type BookingStatus } from "@/lib/outreach";
 import type { BoardItem } from "@/lib/outreach-data";
 import { cn } from "@/lib/utils";
 import { setBookingField } from "../venues/actions";
@@ -146,7 +146,7 @@ export function Board({
                       value={i.status}
                       options={statusOptions}
                       label={`Status for ${i.venue_name}`}
-                      tone={statusTone}
+                      tones={STATUS_TONES}
                     />
                   </td>
                   <td className="p-2">

@@ -153,7 +153,7 @@ async function Signups() {
                           { value: "yes", label: "Approved" },
                         ]}
                         label={`Leader approval for ${d.name}`}
-                        tone={(v) => (v === "yes" ? "border-brand-green/40 bg-brand-green/10 text-brand-green-text font-medium" : undefined)}
+                        tones={{ yes: "border-brand-green/40 bg-brand-green/10 text-brand-green-text font-medium" }}
                       />
                     </td>
                     <td className="p-2">
