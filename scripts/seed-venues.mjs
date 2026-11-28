@@ -151,8 +151,13 @@ for (const r of readCsv("Pub Crawl Accounting 2026 - Earnings.csv")) {
     report.fixes.push("Black Sheep Tavern 3/13 05:45 -> 17:45 (Friday dinner run per schedule)");
   }
   const amount = r.Earnings ? Math.round(parseFloat(r.Earnings) * 100) : null;
-  history.push({ name, date: r.Date.slice(0, 10), time, amount, note: r.Comment.trim() || null,
-    outcome: outcomeOf(r.Comment, name, amount) });
+  const outcome = outcomeOf(r.Comment, name, amount);
+  // Skipped stops (no audience / didn't go) aren't tracked; only shows actually danced.
+  if (outcome === "no_audience" || outcome === "cancelled") {
+    report.skippedStops = (report.skippedStops ?? 0) + 1;
+    continue;
+  }
+  history.push({ name, date: r.Date.slice(0, 10), time, amount, note: r.Comment.trim() || null, outcome });
 }
 
 // Social handles from the thank-you tracker.

@@ -9,9 +9,7 @@ import { runSlot } from "@/lib/venues";
 
 const OUTCOME_LABELS: Record<string, string> = {
   performed: "$0",
-  no_audience: "Skipped (no audience)",
   free_show: "Free show",
-  cancelled: "Skipped (didn't go)",
   media: "Free (TV)",
 };
 
@@ -142,8 +140,7 @@ async function VenueDetail({ params }: Pick<PageProps<"/venues/[id]">, "params">
           <CardTitle>
             {year}{" "}
             <span className="text-sm font-normal text-muted-foreground">
-              · {byYear[year].shows} show{byYear[year].shows === 1 ? "" : "s"}
-              {byYear[year].skipped ? `, ${byYear[year].skipped} skipped` : ""} ·{" "}
+              · {byYear[year].shows} show{byYear[year].shows === 1 ? "" : "s"} ·{" "}
               {formatDollars(byYear[year].totalCents)}
             </span>
           </CardTitle>
